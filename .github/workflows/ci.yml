@@ -53,6 +53,9 @@ jobs:
       - name: Configure and start SPAR
         working-directory: Refugee-SPAR
         run: |
+          # The upstream develop branch currently marks its pinned Postgres image
+          # pull_policy: never; CI runners are clean, so allow pulling that digest.
+          sed -i '/pull_policy: never/d' docker-compose.yml
           ./scripts/init-env.sh
           {
             echo "SPAR_MAPPER_PORT=18390"
