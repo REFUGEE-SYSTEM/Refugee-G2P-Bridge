@@ -190,6 +190,8 @@ for attempt in range(24):
     fa_succ = payload.get("number_of_disbursements_fa_resolution_succ", 0) or 0
     print(f"Poll {attempt+1}: fa_succ={fa_succ}/3, reconciled={recon}/3")
     if recon >= 3:
+        assert fa_succ == 3, f"Expected 3 successful SPAR resolutions, got {fa_succ}: {payload}"
+        assert recon == 3, f"Expected exactly 3 reconciled disbursements, got {recon}: {payload}"
         print("POST /get_disbursement_envelope_status ->", json.dumps(status_resp))
         break
 else:
