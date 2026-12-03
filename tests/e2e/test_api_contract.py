@@ -71,7 +71,7 @@ def main() -> None:
         "/check_funds",
         "/block_funds",
         "/initiate_payment",
-        "/account_statement",
+        "/generate_account_statement",
     }
     missing_bank = sorted(required_bank - set(bank_paths))
     assert not missing_bank, f"Example Bank OpenAPI missing routes: {missing_bank}"
