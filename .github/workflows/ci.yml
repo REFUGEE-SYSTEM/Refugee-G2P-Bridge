@@ -79,9 +79,9 @@ jobs:
       - name: Seed fictional Example Bank treasury
         run: ./scripts/seed-demo.sh
       - name: Run Bridge Partner API and worker unit tests
-        run: docker compose exec -T bridge-celery-worker sh -lc 'pip install --no-cache-dir pytest && pytest -q /src/partner-api/tests /src/celery-workers/tests /src/celery-beat-producers/tests'
+        run: docker compose exec -T bridge-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/partner-api/tests /src/celery-workers/tests /src/celery-beat-producers/tests'
       - name: Run Example Bank API and worker unit tests
-        run: docker compose exec -T example-bank-celery-worker sh -lc 'pip install --no-cache-dir pytest && pytest -q /src/example-bank/openg2p-example-bank-api/tests /src/example-bank/openg2p-example-bank-celery-workers/tests'
+        run: docker compose exec -T example-bank-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/example-bank/openg2p-example-bank-api/tests /src/example-bank/openg2p-example-bank-celery-workers/tests'
       - name: Run live Bridge API contract tests
         env:
           BRIDGE_API_URL: http://127.0.0.1:18395
