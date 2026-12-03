@@ -84,7 +84,7 @@ def main() -> None:
         "/create_disbursements",
         "/get_disbursement_envelope_status",
     ):
-        post_json(f"{BRIDGE_URL}{path}", {}, 422)
+        post_json(f"{BRIDGE_URL}{path}", {}, 400)
         print(f"PASS Bridge rejects malformed payload: {path}")
 
 
