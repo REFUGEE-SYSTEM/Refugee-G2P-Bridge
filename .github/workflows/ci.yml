@@ -78,10 +78,16 @@ jobs:
         run: ./scripts/up.sh
       - name: Seed fictional Example Bank treasury
         run: ./scripts/seed-demo.sh
-      - name: Run Bridge Partner API and worker unit tests
-        run: docker compose exec -T bridge-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/partner-api/tests /src/celery-workers/tests /src/celery-beat-producers/tests'
-      - name: Run Example Bank API and worker unit tests
-        run: docker compose exec -T example-bank-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/example-bank/openg2p-example-bank-api/tests /src/example-bank/openg2p-example-bank-celery-workers/tests'
+      - name: Run Bridge Partner API unit tests
+        run: docker compose exec -T bridge-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/partner-api/tests'
+      - name: Run Bridge Celery worker unit tests
+        run: docker compose exec -T bridge-celery-worker sh -lc 'pytest -q /src/celery-workers/tests'
+      - name: Run Bridge Celery beat producer tests
+        run: docker compose exec -T bridge-celery-worker sh -lc 'pytest -q /src/celery-beat-producers/tests'
+      - name: Run Example Bank API unit tests
+        run: docker compose exec -T example-bank-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/example-bank/openg2p-example-bank-api/tests'
+      - name: Run Example Bank worker unit tests
+        run: docker compose exec -T example-bank-celery-worker sh -lc 'pytest -q /src/example-bank/openg2p-example-bank-celery-workers/tests'
       - name: Run live Bridge API contract tests
         env:
           BRIDGE_API_URL: http://127.0.0.1:18395
