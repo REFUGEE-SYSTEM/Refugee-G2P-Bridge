@@ -1,0 +1,123 @@
+name: G2P Bridge CI
+
+on:
+  push:
+    branches: [develop, "test/**"]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+  schedule:
+    - cron: "41 2 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Give each workflow attempt its own group: never cancel a running CI run.
+  group: g2p-bridge-ci-${{ github.run_id }}-${{ github.run_attempt }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Source and Compose validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Python sources
+        run: python -m compileall -q vendor/bridge
+      - name: Validate shell scripts
+        run: |
+          set -euo pipefail
+          find scripts -maxdepth 1 -name '*.sh' -print0 | while IFS= read -r -d '' file; do
+            bash -n "$file"
+          done
+      - name: Generate isolated CI configuration
+        run: ./scripts/init-env.sh
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+  integration:
+    name: Bridge, SPAR, bank and reconciliation E2E
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout SPAR integration dependency
+        uses: actions/checkout@v4
+        with:
+          repository: REFUGEE-SYSTEM/Refugee-SPAR
+          ref: develop
+          path: Refugee-SPAR
+      - name: Configure and start SPAR
+        working-directory: Refugee-SPAR
+        run: |
+          # The upstream develop branch currently marks its pinned Postgres image
+          # pull_policy: never; CI runners are clean, so allow pulling that digest.
+          sed -i '/pull_policy: never/d' docker-compose.yml
+          ./scripts/init-env.sh
+          {
+            echo "SPAR_MAPPER_PORT=18390"
+            echo "SPAR_BENE_PORT=18391"
+            echo "SPAR_POSTGRES_PORT=15735"
+          } >> .env
+          ./scripts/up.sh
+          SEED_FROM_FIXTURE=true ./scripts/seed-demo.sh
+      - name: Configure Bridge integration stack
+        run: |
+          ./scripts/init-env.sh
+          {
+            echo "BRIDGE_API_PORT=18395"
+            echo "EXAMPLE_BANK_PORT=18396"
+            echo "BRIDGE_POSTGRES_PORT=15736"
+            echo "BRIDGE_REDIS_PORT=16681"
+            echo "SPAR_MAPPER_PORT=18390"
+          } >> .env
+      - name: Build, migrate, and start Bridge and Example Bank
+        run: ./scripts/up.sh
+      - name: Seed fictional Example Bank treasury
+        run: ./scripts/seed-demo.sh
+      - name: Run Bridge Partner API unit tests
+        run: docker compose exec -T bridge-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/partner-api/tests'
+      - name: Run Bridge Celery worker unit tests
+        run: docker compose exec -T bridge-celery-worker sh -lc 'pytest -q /src/celery-workers/tests'
+      - name: Run Bridge Celery beat producer tests
+        run: docker compose exec -T bridge-celery-worker sh -lc 'pytest -q /src/celery-beat-producers/tests'
+      - name: Run Example Bank API unit tests
+        run: docker compose exec -T example-bank-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/example-bank/openg2p-example-bank-api/tests'
+      - name: Run Example Bank worker unit tests
+        run: docker compose exec -T example-bank-celery-worker sh -lc 'pytest -q /src/example-bank/openg2p-example-bank-celery-workers/tests'
+      - name: Run live Bridge API contract tests
+        env:
+          BRIDGE_API_URL: http://127.0.0.1:18395
+          EXAMPLE_BANK_API_URL: http://127.0.0.1:18396
+        run: python3 tests/e2e/test_api_contract.py
+      - name: Run complete beneficiary-to-bank-to-MT940 E2E flow
+        run: ./scripts/smoke-test.sh
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p ci-diagnostics
+          docker compose ps > ci-diagnostics/bridge-compose-ps.txt || true
+          docker compose logs --no-color > ci-diagnostics/bridge-compose.log 2>&1 || true
+          (cd Refugee-SPAR && docker compose ps > ../ci-diagnostics/spar-compose-ps.txt) || true
+          (cd Refugee-SPAR && docker compose logs --no-color > ../ci-diagnostics/spar-compose.log 2>&1) || true
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g2p-bridge-ci-diagnostics
+          path: ci-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop Bridge stack and remove CI volumes
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+      - name: Stop SPAR stack and remove CI volumes
+        if: always()
+        working-directory: Refugee-SPAR
+        run: docker compose down --volumes --remove-orphans

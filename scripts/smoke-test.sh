@@ -89,6 +89,8 @@ echo ""
 echo "[smoke-test] Running end-to-end 3-beneficiary disbursement test ..."
 if python3 - "$bridge_url" <<'PY'
 import json
+import os
+import subprocess
 import sys
 import time
 import urllib.request
@@ -187,9 +189,36 @@ for attempt in range(24):
     payload = status_resp.get("response_body", {}).get("response_payload", {})
     final_status = payload
     recon = payload.get("number_of_disbursements_reconciled", 0) or 0
-    fa_succ = payload.get("number_of_disbursements_fa_resolution_succ", 0) or 0
-    print(f"Poll {attempt+1}: fa_succ={fa_succ}/3, reconciled={recon}/3")
+    print(f"Poll {attempt+1}: reconciled={recon}/3")
     if recon >= 3:
+        assert recon == 3, f"Expected exactly 3 reconciled disbursements, got {recon}: {payload}"
+
+        def query_bridge_db(sql):
+            command = [
+                "docker", "compose", "exec", "-T", "postgres", "psql",
+                "-U", os.environ.get("BRIDGE_DB_USER", "bridgeuser"),
+                "-d", os.environ.get("BRIDGE_DB_NAME", "g2pbridgedb"),
+                "-Atc", sql,
+            ]
+            return subprocess.check_output(command, text=True, timeout=15).strip()
+
+        # The public envelope-status response does not expose FA-resolution
+        # counters. Verify the actual batch-control state and persisted SPAR
+        # financial-address rows directly in the isolated integration database.
+        fa_status = query_bridge_db(
+            "SELECT fa_resolution_status FROM disbursement_batch_control "
+            f"WHERE id = '{batch_id}';"
+        )
+        resolved_count = query_bridge_db(
+            "SELECT COUNT(*) FROM disbursement_resolution_financial_address "
+            f"WHERE disbursement_batch_control_id = '{batch_id}' "
+            "AND bank_account_number IS NOT NULL;"
+        )
+        assert fa_status == "PROCESSED", f"SPAR resolution batch state is {fa_status!r}"
+        assert resolved_count == "3", (
+            f"Expected 3 persisted SPAR financial addresses, got {resolved_count}"
+        )
+        print(f"PASS SPAR resolution: {resolved_count} beneficiary financial addresses persisted")
         print("POST /get_disbursement_envelope_status ->", json.dumps(status_resp))
         break
 else:
