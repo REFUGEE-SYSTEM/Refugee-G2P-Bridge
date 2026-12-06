@@ -24,7 +24,10 @@ if "openg2p_g2p_bridge_geo_resolver" not in sys.modules:
     sys.modules["openg2p_g2p_bridge_geo_resolver.interface"] = iface_pkg
     sys.modules["openg2p_g2p_bridge_geo_resolver.interface.geo_resolver_interface"] = iface_mod
 
-from custom.refugee_geo_resolver.resolver import RefugeeGeoResolverImpl  # noqa: E402
+try:
+    from custom.refugee_geo_resolver.resolver import RefugeeGeoResolverImpl  # noqa: E402
+except ModuleNotFoundError:
+    from refugee_geo_resolver.resolver import RefugeeGeoResolverImpl  # noqa: E402
 
 
 class _FakeResult:
