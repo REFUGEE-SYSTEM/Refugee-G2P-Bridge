@@ -171,6 +171,7 @@ services:
       G2P_BRIDGE_BANK_CONNECTORS_FUNDS_BLOCK_URL_EXAMPLE_BANK: http://example-bank-api:8000/block_funds
       G2P_BRIDGE_BANK_CONNECTORS_FUNDS_DISBURSEMENT_URL_EXAMPLE_BANK: http://example-bank-api:8000/initiate_payment
       G2P_BRIDGE_BANK_CONNECTORS_BANK_SIMULATOR_CODE: EXAMPLE-BANK
+      G2P_BRIDGE_BANK_CONNECTORS_IMPLS: '{"EXAMPLE-BANK":"openg2p_g2p_bridge_bank_connectors.bank_connectors.ExampleBankConnector","BANK_STANBIC_UG":"openg2p_g2p_bridge_bank_connectors.bank_connectors.ExampleBankConnector","BANK_CENTENARY_UG":"openg2p_g2p_bridge_bank_connectors.bank_connectors.ExampleBankConnector","BANK_DFCU_UG":"openg2p_g2p_bridge_bank_connectors.bank_connectors.ExampleBankConnector"}'
       G2P_BRIDGE_CELERY_WORKERS_SPONSOR_BANK_CONFIGURATIONS: '{"default":{"sponsor_bank_code":"EXAMPLE-BANK","program_account_number":"1000000001","program_account_type":"CHECKING","program_account_branch_code":"MAIN"}}'
     extra_hosts:
       - "host.docker.internal:host-gateway"
