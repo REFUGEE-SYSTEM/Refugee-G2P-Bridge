@@ -4,8 +4,10 @@ Wraps the unmodified vendor Initializer and PingInitializer and registers
 MonitoringSummaryService + MonitoringSummaryController from /opt/bridge-custom.
 """
 
-from openg2p_fastapi_common.ping import PingInitializer
+# ruff: noqa: I001
+
 from openg2p_g2p_bridge_partner_api.app import Initializer
+from openg2p_fastapi_common.ping import PingInitializer
 
 from monitoring_summary import MonitoringSummaryController, MonitoringSummaryService
 
