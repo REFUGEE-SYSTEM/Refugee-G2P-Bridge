@@ -76,6 +76,8 @@ jobs:
             echo "BRIDGE_POSTGRES_PORT=15736"
             echo "BRIDGE_REDIS_PORT=16681"
             echo "SPAR_MAPPER_PORT=18390"
+            echo "G2P_BRIDGE_CELERY_WORKERS_IN_KIND_ENABLED=false"
+            echo "G2P_BRIDGE_CELERY_BEAT_IN_KIND_ENABLED=false"
           } >> .env
       - name: Build, migrate, and start Bridge and Example Bank
         run: ./scripts/up.sh
