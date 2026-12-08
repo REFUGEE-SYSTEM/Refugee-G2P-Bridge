@@ -1,4 +1,5 @@
 from .account_statement import AccountStatementController
+from .accounts_ui import AccountsUIController
 from .block_funds import (
     BlockFundsController,
 )
