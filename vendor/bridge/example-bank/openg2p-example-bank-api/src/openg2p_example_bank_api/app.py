@@ -21,6 +21,7 @@ from sqlalchemy.future import select
 
 from openg2p_example_bank_api.controllers import (
     AccountStatementController,
+    AccountsUIController,
     BlockFundsController,
     FundAvailabilityController,
     PaymentController,
@@ -34,6 +35,7 @@ class Initializer(BaseInitializer):
     def initialize(self, **kwargs):
         super().initialize()
 
+        AccountsUIController().post_init()
         BlockFundsController().post_init()
         FundAvailabilityController().post_init()
         PaymentController().post_init()
