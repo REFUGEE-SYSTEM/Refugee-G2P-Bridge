@@ -1,9 +1,11 @@
 """Unit tests for custom/delivery_confirmation.py and monitoring_summary POD fields."""
 
+import asyncio
 import os
 import sys
 import unittest
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 # Install openg2p stubs when running outside the Bridge container
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "custom"))
@@ -13,6 +15,8 @@ _install_openg2p_stubs()
 
 from fastapi import HTTPException  # noqa: E402
 from delivery_confirmation import (  # noqa: E402
+    ConfirmDeliveryRequest,
+    DeliveryConfirmationService,
     _verify_agency_token,
     compute_confirmation_plan,
 )
@@ -148,6 +152,136 @@ class TestDeliveryConfirmation(unittest.TestCase):
             self.assertNotIn("beneficiary_name", item)
             self.assertNotIn("phone", item)
             self.assertNotIn("email", item)
+
+    def test_confirm_delivery_filters_commodity_and_uses_batch_control(self):
+        """Cycle number shared by cash & in-kind selects COMMODITY, calls dbengine.get(), and queries disbursement_batch_control."""
+        executed_sqls = []
+        executed_params = []
+
+        class _FakeResult:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def mappings(self):
+                return self
+
+            def all(self):
+                return self._rows
+
+        class _FakeSession:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            async def execute(self, stmt, params=None):
+                sql = str(stmt)
+                executed_sqls.append(sql)
+                executed_params.append(params or {})
+                if "FROM disbursement_envelopes" in sql:
+                    return _FakeResult([
+                        {
+                            "id": "env-cash-7",
+                            "benefit_program_mnemonic": "CASH_PROG",
+                            "benefit_code_mnemonic": "UGX_CASH",
+                            "benefit_type": "CASH_DIGITAL",
+                            "cycle_code_mnemonic": "Disbursement Cycle 7",
+                            "total_disbursement_quantity": 22000,
+                        },
+                        {
+                            "id": "env-ik-7",
+                            "benefit_program_mnemonic": "RWCNSP",
+                            "benefit_code_mnemonic": "MATERNAL_KIT",
+                            "benefit_type": "COMMODITY",
+                            "cycle_code_mnemonic": "Disbursement Cycle 7",
+                            "total_disbursement_quantity": 17,
+                        },
+                    ])
+                if "FROM disbursement_batch_control" in sql:
+                    return _FakeResult([
+                        {"disbursement_envelope_id": "env-ik-7", "agency_allocation_status": "PROCESSED"}
+                    ])
+                if "FROM disbursements d" in sql:
+                    return _FakeResult([
+                        {
+                            "disbursement_id": f"disb-{i:03d}",
+                            "disbursement_envelope_id": "env-ik-7",
+                            "disbursement_quantity": 1.0,
+                            "agency_id": "AG-1",
+                            "agency_mnemonic": "AG_UNHCR_UG_001",
+                            "administrative_zone_mnemonic_small": "RHINO_CAMP",
+                        }
+                        for i in range(1, 18)
+                    ])
+                if "FROM delivery_confirmations" in sql:
+                    return _FakeResult([])
+                return _FakeResult([])
+
+        class _FakeEngine:
+            pass
+
+        svc = DeliveryConfirmationService()
+        get_calls = []
+
+        def _fake_dbengine_get(*args):
+            get_calls.append(args)
+            return _FakeEngine()
+
+        with patch("delivery_confirmation.dbengine.get", side_effect=_fake_dbengine_get), \
+             patch("delivery_confirmation.async_sessionmaker", return_value=lambda: _FakeSession()):
+            resp = asyncio.run(
+                svc.confirm_delivery(ConfirmDeliveryRequest(cycle_number=7, count=5, dry_run=True))
+            )
+
+        self.assertEqual(get_calls, [()])  # dbengine.get() called with no positional args
+        self.assertEqual(resp.benefit_code_mnemonic, "MATERNAL_KIT")
+        self.assertEqual(resp.planned_total, 17)
+        self.assertEqual(resp.would_confirm, 5)
+        self.assertTrue(any("FROM disbursement_batch_control" in s for s in executed_sqls))
+        self.assertFalse(any("FROM envelope_control" in s for s in executed_sqls))
+        batch_params = [p for s, p in zip(executed_sqls, executed_params) if "FROM disbursement_batch_control" in s][0]
+        self.assertEqual(batch_params["env_ids"], ["env-ik-7"])
+
+    def test_confirm_delivery_refuses_cash_only_cycle(self):
+        """Cash-only cycle raises HTTP 400."""
+        class _FakeResult:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def mappings(self):
+                return self
+
+            def all(self):
+                return self._rows
+
+        class _FakeSession:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            async def execute(self, stmt, params=None):
+                if "FROM disbursement_envelopes" in str(stmt):
+                    return _FakeResult([
+                        {
+                            "id": "env-cash-1",
+                            "benefit_program_mnemonic": "CASH_PROG",
+                            "benefit_code_mnemonic": "UGX_CASH",
+                            "benefit_type": "CASH_DIGITAL",
+                            "cycle_code_mnemonic": "Disbursement Cycle 1",
+                            "total_disbursement_quantity": 22000,
+                        }
+                    ])
+                return _FakeResult([])
+
+        svc = DeliveryConfirmationService()
+        with patch("delivery_confirmation.dbengine.get", return_value=object()), \
+             patch("delivery_confirmation.async_sessionmaker", return_value=lambda: _FakeSession()):
+            with self.assertRaises(HTTPException) as ctx:
+                asyncio.run(svc.confirm_delivery(ConfirmDeliveryRequest(cycle_number=1, count=5, dry_run=True)))
+            self.assertEqual(ctx.exception.status_code, 400)
 
 
 if __name__ == "__main__":
