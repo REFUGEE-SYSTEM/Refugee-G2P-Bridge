@@ -10,11 +10,14 @@ from openg2p_g2p_bridge_partner_api.app import Initializer
 from openg2p_fastapi_common.ping import PingInitializer
 
 from monitoring_summary import MonitoringSummaryController, MonitoringSummaryService
+from delivery_confirmation import DeliveryConfirmationController, DeliveryConfirmationService
 
 initializer = Initializer()
 PingInitializer()
 MonitoringSummaryService()
 MonitoringSummaryController().post_init()
+DeliveryConfirmationService()
+DeliveryConfirmationController().post_init()
 
 app = initializer.return_app()
 

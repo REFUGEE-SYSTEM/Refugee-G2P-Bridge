@@ -101,6 +101,7 @@ services:
     environment:
       <<: *bridge-common-env
       PYTHONPATH: /opt/bridge-custom
+      BRIDGE_AGENCY_DEMO_TOKEN: ${BRIDGE_AGENCY_DEMO_TOKEN:-}
     volumes:
       - ./custom:/opt/bridge-custom:ro
     ports:
