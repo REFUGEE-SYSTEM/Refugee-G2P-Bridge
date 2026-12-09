@@ -24,7 +24,10 @@ def _install_openg2p_stubs() -> None:
         sys.modules[name] = mod
         return mod
 
-    _pkg("fastapi").Depends = lambda x=None: x
+    try:
+        import fastapi  # noqa: F401
+    except ImportError:
+        _pkg("fastapi").Depends = lambda x=None: x
 
     fc = _pkg("openg2p_fastapi_common")
     fc_ctx = _pkg("openg2p_fastapi_common.context")

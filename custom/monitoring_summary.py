@@ -98,6 +98,8 @@ class InKindStagesSummary(BaseModel):
     warehouse_allocation: StageStateSummary
     agency_allocation: StageStateSummary
     areas: List[InKindAreaSummary] = []
+    no_of_pods_received: int = 0
+    pod_confirmed_at: Optional[datetime] = None
 
 
 class DisbursementMonitoringSummaryPayload(BaseModel):
@@ -179,6 +181,8 @@ def build_monitoring_summary_payload(
     geo_rows: List[Dict[str, Any]],
     notification_log_count: int,
     now: Optional[datetime] = None,
+    pods_received: int = 0,
+    pod_confirmed_at: Optional[datetime] = None,
 ) -> DisbursementMonitoringSummaryPayload:
     """Build a PII-free monitoring summary payload from aggregate query results."""
     now_utc = now or datetime.now(timezone.utc)
@@ -353,6 +357,8 @@ def build_monitoring_summary_payload(
             warehouse_allocation=wh_stage,
             agency_allocation=ag_stage,
             areas=areas,
+            no_of_pods_received=int(pods_received or 0),
+            pod_confirmed_at=pod_confirmed_at,
         )
         if wh_fail > 0:
             failures["Warehouse notification failed"] = wh_fail
@@ -613,6 +619,28 @@ class MonitoringSummaryService(BaseService):
                 )
             ).scalar() or 0
 
+            pods_received = 0
+            pod_confirmed_at = None
+            try:
+                pod_row = (
+                    await session.execute(
+                        text(
+                            """
+                            SELECT COUNT(*) AS cnt, MAX(confirmed_at) AS latest_ts
+                            FROM delivery_confirmations
+                            WHERE disbursement_envelope_id = :env_id
+                            """
+                        ),
+                        {"env_id": envelope_id},
+                    )
+                ).mappings().first()
+                if pod_row:
+                    pods_received = int(pod_row["cnt"] or 0)
+                    pod_confirmed_at = pod_row["latest_ts"]
+            except Exception:
+                pods_received = 0
+                pod_confirmed_at = None
+
             return build_monitoring_summary_payload(
                 envelope=dict(env_row),
                 envelope_control=dict(ec_row) if ec_row else None,
@@ -625,6 +653,8 @@ class MonitoringSummaryService(BaseService):
                 error_recon_count=int(err_recon),
                 geo_rows=geo_rows,
                 notification_log_count=int(notif_count),
+                pods_received=pods_received,
+                pod_confirmed_at=pod_confirmed_at,
             )
 
     def construct_success_response(
