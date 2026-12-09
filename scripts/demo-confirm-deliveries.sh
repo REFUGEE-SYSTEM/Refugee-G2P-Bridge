@@ -133,7 +133,10 @@ remaining = int(d.get("remaining") or 0)
 pct = float(d.get("percent_confirmed") or 0.0)
 ts = d.get("timestamp_ist") or ""
 
-print(f"[{mode}] {d.get(\"cycle_code_mnemonic\")} ({d.get(\"benefit_code_mnemonic\")})")
+cyc = d.get("cycle_code_mnemonic") or ""
+ben = d.get("benefit_code_mnemonic") or ""
+
+print(f"[{mode}] {cyc} ({ben})")
 if d.get("dry_run"):
     after_pct = round((before + would) / planned * 100.0, 1) if planned else 0.0
     print(f"  Confirmed so far:     {before} of {planned} kits")

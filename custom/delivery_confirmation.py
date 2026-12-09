@@ -150,7 +150,7 @@ class DeliveryConfirmationService(BaseService):
             else f"Disbursement Cycle {int(req.cycle_number)}"
         )
 
-        engine = dbengine.get("db_engine")
+        engine = dbengine.get()
         session_maker = async_sessionmaker(engine, expire_on_commit=False)
         now_utc = datetime.now(timezone.utc)
 
@@ -160,7 +160,7 @@ class DeliveryConfirmationService(BaseService):
                     text(
                         """
                         SELECT id, benefit_program_mnemonic, benefit_code_mnemonic,
-                               cycle_code_mnemonic, total_disbursement_quantity
+                               benefit_type, cycle_code_mnemonic, total_disbursement_quantity
                         FROM disbursement_envelopes
                         WHERE cycle_code_mnemonic = :cyc
                           AND id NOT ILIKE '%smoke%'
@@ -174,14 +174,18 @@ class DeliveryConfirmationService(BaseService):
             if not env_rows:
                 raise HTTPException(status_code=404, detail=f"Cycle '{cycle_target}' was not found.")
 
-            # Refuse cash cycles or mixed/non-in-kind cycles
-            for env in env_rows:
-                code = str(env["benefit_code_mnemonic"] or "").upper()
-                if "CASH" in code:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Cycle '{cycle_target}' is a cash cycle, not an in-kind cycle.",
-                    )
+            # Select in-kind (COMMODITY) envelopes; refuse cash-only cycles
+            inkind_envs = [
+                e for e in env_rows
+                if str(e["benefit_type"] or "").upper() == "COMMODITY"
+                and "CASH" not in str(e["benefit_code_mnemonic"] or "").upper()
+            ]
+            if not inkind_envs:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Cycle '{cycle_target}' is a cash cycle, not an in-kind cycle.",
+                )
+            env_rows = inkind_envs
 
             env_ids = [str(e["id"]) for e in env_rows]
             geo_rows = (
@@ -189,7 +193,7 @@ class DeliveryConfirmationService(BaseService):
                     text(
                         """
                         SELECT disbursement_envelope_id, agency_allocation_status
-                        FROM envelope_control
+                        FROM disbursement_batch_control
                         WHERE disbursement_envelope_id = ANY(:env_ids)
                         """
                     ),
