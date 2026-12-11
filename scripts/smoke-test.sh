@@ -189,7 +189,15 @@ for attempt in range(24):
     payload = status_resp.get("response_body", {}).get("response_payload", {})
     final_status = payload
     recon = payload.get("number_of_disbursements_reconciled", 0) or 0
-    print(f"Poll {attempt+1}: reconciled={recon}/3")
+    funds_status = payload.get("funds_available_with_bank") or ""
+    funds_attempts = payload.get("funds_available_attempts")
+    print(f"Poll {attempt+1}: reconciled={recon}/3 funds_status={funds_status} attempts={funds_attempts}")
+    if attempt >= 2 and funds_status in ("CHECK_IN_PROGRESS", "PENDING_CHECK") and (funds_attempts or 0) == 0:
+        raise AssertionError(
+            "Sponsor bank configuration missing or funds check did not start "
+            f"(status={funds_status}, attempts={funds_attempts} after {(attempt + 1) * 5}s). "
+            "Verify G2P_BRIDGE_CELERY_WORKERS_SPONSOR_BANK_CONFIGURATIONS and PBMS bank setup."
+        )
     if recon >= 3:
         assert recon == 3, f"Expected exactly 3 reconciled disbursements, got {recon}: {payload}"
 

@@ -139,6 +139,40 @@ def compute_confirmation_plan(
     }
 
 
+_TABLE_DDL = (
+    """
+    CREATE TABLE IF NOT EXISTS delivery_confirmations (
+        disbursement_id VARCHAR PRIMARY KEY,
+        disbursement_envelope_id VARCHAR NOT NULL,
+        cycle_code_mnemonic VARCHAR NOT NULL,
+        agency_id VARCHAR,
+        agency_mnemonic VARCHAR,
+        administrative_zone_mnemonic_small VARCHAR,
+        quantity_confirmed DOUBLE PRECISION NOT NULL,
+        confirmed_at TIMESTAMPTZ NOT NULL,
+        proof_reference VARCHAR NOT NULL UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS ix_delivery_confirmations_envelope
+        ON delivery_confirmations (disbursement_envelope_id)
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS ix_delivery_confirmations_cycle
+        ON delivery_confirmations (cycle_code_mnemonic)
+    """,
+)
+
+
+async def ensure_delivery_confirmations_table(engine=None) -> None:
+    """Idempotently create delivery_confirmations under Bridge's own owner role."""
+    target_engine = engine or dbengine.get()
+    async with target_engine.begin() as conn:
+        for stmt in _TABLE_DDL:
+            await conn.execute(text(stmt))
+
+
 class DeliveryConfirmationService(BaseService):
     async def confirm_delivery(self, req: ConfirmDeliveryRequest) -> ConfirmDeliveryResponse:
         if req.cycle_number is None and not (req.cycle_code_mnemonic or "").strip():
