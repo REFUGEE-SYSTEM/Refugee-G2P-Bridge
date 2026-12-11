@@ -14,15 +14,29 @@ fi
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+gen_secret() {
+  python3 -c 'import secrets; print(secrets.token_urlsafe(24).replace("-", "A").replace("_", "B"))'
+}
+
 if [[ -f .env ]]; then
-  echo "[init-env] .env already exists; leaving it untouched."
+  if ! grep -qE '^BRIDGE_AGENCY_DEMO_TOKEN=' .env; then
+    printf '\n# Agency demo token for POST /confirm_delivery\nBRIDGE_AGENCY_DEMO_TOKEN=%s\n' "$(gen_secret)" >> .env
+    echo "[init-env] Added BRIDGE_AGENCY_DEMO_TOKEN to existing .env."
+  elif grep -qE '^BRIDGE_AGENCY_DEMO_TOKEN=(__CHANGE_ME__)?$' .env; then
+    sed -i "s|^BRIDGE_AGENCY_DEMO_TOKEN=.*|BRIDGE_AGENCY_DEMO_TOKEN=$(gen_secret)|" .env
+    echo "[init-env] Populated BRIDGE_AGENCY_DEMO_TOKEN in existing .env."
+  else
+    echo "[init-env] .env already exists; leaving it untouched."
+  fi
   exit 0
 fi
 
-BRIDGE_DB_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24).replace("-", "A").replace("_", "B"))')"
+BRIDGE_DB_PASSWORD="$(gen_secret)"
+BRIDGE_AGENCY_DEMO_TOKEN="$(gen_secret)"
 
 sed \
   -e "s|^BRIDGE_DB_PASSWORD=.*|BRIDGE_DB_PASSWORD=${BRIDGE_DB_PASSWORD}|" \
+  -e "s|^BRIDGE_AGENCY_DEMO_TOKEN=.*|BRIDGE_AGENCY_DEMO_TOKEN=${BRIDGE_AGENCY_DEMO_TOKEN}|" \
   .env.example > .env
 
 chmod 600 .env
