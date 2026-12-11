@@ -6,6 +6,8 @@ MonitoringSummaryService + MonitoringSummaryController from /opt/bridge-custom.
 
 # ruff: noqa: I001
 
+from contextlib import asynccontextmanager
+
 from openg2p_g2p_bridge_partner_api.app import Initializer
 from openg2p_fastapi_common.ping import PingInitializer
 
@@ -25,10 +27,17 @@ DeliveryConfirmationController().post_init()
 
 app = initializer.return_app()
 
+_orig_lifespan = app.router.lifespan_context
 
-@app.on_event("startup")
-async def _ensure_delivery_table_on_startup():
-    await ensure_delivery_confirmations_table()
+
+@asynccontextmanager
+async def _lifespan_with_delivery_table(fastapi_app):
+    async with _orig_lifespan(fastapi_app):
+        await ensure_delivery_confirmations_table()
+        yield
+
+
+app.router.lifespan_context = _lifespan_with_delivery_table
 
 if __name__ == "__main__":
     initializer.main()
