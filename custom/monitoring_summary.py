@@ -621,25 +621,26 @@ class MonitoringSummaryService(BaseService):
 
             pods_received = 0
             pod_confirmed_at = None
-            try:
-                pod_row = (
-                    await session.execute(
-                        text(
-                            """
-                            SELECT COUNT(*) AS cnt, MAX(confirmed_at) AS latest_ts
-                            FROM delivery_confirmations
-                            WHERE disbursement_envelope_id = :env_id
-                            """
-                        ),
-                        {"env_id": envelope_id},
-                    )
-                ).mappings().first()
-                if pod_row:
-                    pods_received = int(pod_row["cnt"] or 0)
-                    pod_confirmed_at = pod_row["latest_ts"]
-            except Exception:
-                pods_received = 0
-                pod_confirmed_at = None
+            if str(env_row.get("benefit_type") or "").upper() == "COMMODITY":
+                try:
+                    pod_row = (
+                        await session.execute(
+                            text(
+                                """
+                                SELECT COUNT(*) AS cnt, MAX(confirmed_at) AS latest_ts
+                                FROM delivery_confirmations
+                                WHERE disbursement_envelope_id = :env_id
+                                """
+                            ),
+                            {"env_id": envelope_id},
+                        )
+                    ).mappings().first()
+                    if pod_row:
+                        pods_received = int(pod_row["cnt"] or 0)
+                        pod_confirmed_at = pod_row["latest_ts"]
+                except Exception:
+                    pods_received = 0
+                    pod_confirmed_at = None
 
             return build_monitoring_summary_payload(
                 envelope=dict(env_row),

@@ -283,6 +283,35 @@ class TestDeliveryConfirmation(unittest.TestCase):
                 asyncio.run(svc.confirm_delivery(ConfirmDeliveryRequest(cycle_number=1, count=5, dry_run=True)))
             self.assertEqual(ctx.exception.status_code, 400)
 
+    def test_ensure_delivery_confirmations_table_idempotent_no_drop_no_grant(self):
+        """Startup table helper runs CREATE TABLE IF NOT EXISTS without DROP or GRANT."""
+        from delivery_confirmation import ensure_delivery_confirmations_table
+
+        executed = []
+
+        class _FakeConn:
+            async def execute(self, stmt):
+                executed.append(str(stmt))
+
+        class _FakeBegin:
+            async def __aenter__(self):
+                return _FakeConn()
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        class _FakeEngine:
+            def begin(self):
+                return _FakeBegin()
+
+        asyncio.run(ensure_delivery_confirmations_table(engine=_FakeEngine()))
+        self.assertGreaterEqual(len(executed), 3)
+        joined = "\n".join(executed).upper()
+        self.assertIn("CREATE TABLE IF NOT EXISTS DELIVERY_CONFIRMATIONS", joined)
+        self.assertNotIn("DROP", joined)
+        self.assertNotIn("GRANT", joined)
+        self.assertNotIn("REVOKE", joined)
+
 
 if __name__ == "__main__":
     unittest.main()
