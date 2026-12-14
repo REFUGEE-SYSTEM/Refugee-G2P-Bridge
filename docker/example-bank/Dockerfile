@@ -8,20 +8,20 @@ WORKDIR /app
 
 RUN pip install --upgrade pip setuptools && \
     pip install --no-cache-dir \
-        "greenlet" \
-        "jinja2" \
-        "packaging" \
-        "asyncpg" \
-        "psycopg2-binary>=2.9.12" \
-        "psycopg[binary]" \
-        "celery[redis]" \
-        "httpx" \
-        "orjson" \
-        "fastnanoid" \
-        "python-magic" \
-        "mt-940" \
-        "requests" \
-        "gunicorn~=22.0.0" \
+        "greenlet==3.5.6" \
+        "jinja2==3.1.6" \
+        "packaging==26.3" \
+        "asyncpg==0.32.0" \
+        "psycopg2-binary==2.9.13" \
+        "psycopg[binary]==3.3.9" \
+        "celery[redis]==5.7.0" \
+        "httpx==0.29.0" \
+        "orjson==3.13.0" \
+        "fastnanoid==0.4.3" \
+        "python-magic==0.4.27" \
+        "mt-940==5.1.3" \
+        "requests==2.34.2" \
+        "gunicorn==22.0.0" \
         "git+https://github.com/openg2p/openg2p-fastapi-common@${FASTAPI_COMMON_COMMIT}#subdirectory=openg2p-fastapi-common" \
         "git+https://github.com/openg2p/openg2p-fastapi-common@${FASTAPI_COMMON_COMMIT}#subdirectory=openg2p-fastapi-auth" \
         "git+https://github.com/openg2p/openg2p-fastapi-common@${FASTAPI_COMMON_COMMIT}#subdirectory=openg2p-fastapi-auth-models" \
