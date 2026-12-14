@@ -19,17 +19,27 @@ gen_secret() {
 }
 
 if [[ -f .env ]]; then
+  changed=0
+  if grep -qE '^BRIDGE_DB_PASSWORD=(__CHANGE_ME__)?$' .env; then
+    sed -i "s|^BRIDGE_DB_PASSWORD=.*|BRIDGE_DB_PASSWORD=$(gen_secret)|" .env
+    echo "[init-env] Populated BRIDGE_DB_PASSWORD in existing .env."
+    changed=1
+  fi
   if grep -qE '^BRIDGE_RO_PASSWORD=(__CHANGE_ME__)?$' .env; then
     sed -i "s|^BRIDGE_RO_PASSWORD=.*|BRIDGE_RO_PASSWORD=$(gen_secret)|" .env
     echo "[init-env] Populated BRIDGE_RO_PASSWORD in existing .env."
+    changed=1
   fi
   if ! grep -qE '^BRIDGE_AGENCY_DEMO_TOKEN=' .env; then
     printf '\n# Agency demo token for POST /confirm_delivery\nBRIDGE_AGENCY_DEMO_TOKEN=%s\n' "$(gen_secret)" >> .env
     echo "[init-env] Added BRIDGE_AGENCY_DEMO_TOKEN to existing .env."
+    changed=1
   elif grep -qE '^BRIDGE_AGENCY_DEMO_TOKEN=(__CHANGE_ME__)?$' .env; then
     sed -i "s|^BRIDGE_AGENCY_DEMO_TOKEN=.*|BRIDGE_AGENCY_DEMO_TOKEN=$(gen_secret)|" .env
     echo "[init-env] Populated BRIDGE_AGENCY_DEMO_TOKEN in existing .env."
-  else
+    changed=1
+  fi
+  if [[ "$changed" -eq 0 ]]; then
     echo "[init-env] .env already exists; leaving it untouched."
   fi
   exit 0
