@@ -13,8 +13,15 @@ if [ -z "${BRIDGE_RO_PASSWORD:-}" ] || [ "${BRIDGE_RO_PASSWORD}" = "__CHANGE_ME_
   exit 1
 fi
 
-PBMS_PG_CONTAINER="${PBMS_PG_CONTAINER:-refugee-pbms-postgres-1}"
-REGISTRY_PG_CONTAINER="${REGISTRY_PG_CONTAINER:-refugee-registry-postgres-1}"
+resolve_pg() {
+  local proj="$1"
+  local c
+  c="$(docker ps --filter "label=com.docker.compose.project=${proj}" --filter "label=com.docker.compose.service=postgres" --format '{{.Names}}' | head -n 1)"
+  echo "${c:-${proj}-postgres-1}"
+}
+
+PBMS_PG_CONTAINER="${PBMS_PG_CONTAINER:-$(resolve_pg "${PBMS_COMPOSE_PROJECT:-refugee-pbms}")}"
+REGISTRY_PG_CONTAINER="${REGISTRY_PG_CONTAINER:-$(resolve_pg "${REGISTRY_COMPOSE_PROJECT:-refugee-registry}")}"
 
 echo "Granting read-only access to role 'bridge_ro' on pbmsdb ($PBMS_PG_CONTAINER)..."
 docker exec -i "$PBMS_PG_CONTAINER" sh -c 'psql -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d pbmsdb -v pw="$1"' _ "$BRIDGE_RO_PASSWORD" << 'SQL'

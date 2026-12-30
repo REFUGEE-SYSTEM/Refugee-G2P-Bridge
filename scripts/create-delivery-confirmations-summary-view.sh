@@ -4,7 +4,18 @@ set -euo pipefail
 # Idempotent creation of aggregate-only delivery_confirmations_summary view in g2pbridgedb.
 # Runs under Bridge's own owner role. No GRANT, no REVOKE, no DROP, no superuser required.
 
-PG_CONTAINER="${BRIDGE_PG_CONTAINER:-refugee-g2p-bridge-postgres-1}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+if [[ -f "$REPO_DIR/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$REPO_DIR/.env"
+  set +a
+fi
+
+BRIDGE_PROJ="${COMPOSE_PROJECT_NAME:-refugee-g2p-bridge}"
+PG_CONTAINER="${BRIDGE_PG_CONTAINER:-$(docker ps --filter "label=com.docker.compose.project=${BRIDGE_PROJ}" --filter "label=com.docker.compose.service=postgres" --format '{{.Names}}' | head -n 1)}"
+PG_CONTAINER="${PG_CONTAINER:-${BRIDGE_PROJ}-postgres-1}"
 DB_USER="${BRIDGE_DB_USER:-bridgeuser}"
 DB_NAME="${BRIDGE_DB_NAME:-g2pbridgedb}"
 

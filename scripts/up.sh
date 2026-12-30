@@ -34,6 +34,17 @@ docker compose --profile bootstrap run --rm --build example-bank-init
 echo "[up] Building and starting all Refugee-G2P-Bridge services ..."
 docker compose up -d --build --wait
 
+echo "[up] Running idempotent Bridge treasury seed and delivery confirmation DDL ..."
+bash ./scripts/seed-demo.sh
+bash ./scripts/create-delivery-confirmations-table.sh
+bash ./scripts/create-delivery-confirmations-summary-view.sh
+
+if docker ps --filter "label=com.docker.compose.project=${PBMS_COMPOSE_PROJECT:-refugee-pbms}" --filter "label=com.docker.compose.service=postgres" -q | grep -q . && \
+   docker ps --filter "label=com.docker.compose.project=${REGISTRY_COMPOSE_PROJECT:-refugee-registry}" --filter "label=com.docker.compose.service=postgres" -q | grep -q .; then
+  echo "[up] Granting read-only access for bridge_ro ..."
+  bash ./scripts/grant-bridge-readonly.sh
+fi
+
 echo "[up] Refugee-G2P-Bridge is ready!"
 echo "  Partner API:   http://localhost:${BRIDGE_API_PORT:-8395}/docs"
 echo "  Example Bank:  http://localhost:${EXAMPLE_BANK_PORT:-8396}/docs"
