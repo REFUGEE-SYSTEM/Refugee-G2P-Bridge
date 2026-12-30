@@ -288,7 +288,7 @@ class DeliveryConfirmationService(BaseService):
             except Exception as exc:
                 raise HTTPException(
                     status_code=503,
-                    detail="Delivery confirmations table is not initialized. Run scripts/create-delivery-confirmations-table.sh first.",
+                    detail="Delivery confirmations table is not initialized. Re-run scripts/up.sh.",
                 ) from exc
 
             already_ids = {str(r["disbursement_id"]) for r in existing_rows}

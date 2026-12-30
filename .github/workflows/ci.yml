@@ -66,7 +66,10 @@ jobs:
             echo "SPAR_POSTGRES_PORT=15735"
           } >> .env
           ./scripts/up.sh
-          SEED_FROM_FIXTURE=true ./scripts/seed-demo.sh
+          for i in $(seq 1 30); do
+            [ "$(docker compose exec -T postgres psql -U sparuser -d spardb -tAc 'SELECT COUNT(*) FROM id_fa_mappings WHERE active = true;' 2>/dev/null || echo 0)" -ge 1 ] && break
+            sleep 2
+          done
       - name: Configure Bridge integration stack
         run: |
           ./scripts/init-env.sh
@@ -81,8 +84,6 @@ jobs:
           } >> .env
       - name: Build, migrate, and start Bridge and Example Bank
         run: ./scripts/up.sh
-      - name: Seed fictional Example Bank treasury
-        run: ./scripts/seed-demo.sh
       - name: Run Bridge Partner API unit tests
         run: docker compose exec -T bridge-celery-worker sh -lc 'pip install --no-cache-dir pytest pytest-asyncio && pytest -q /src/partner-api/tests'
       - name: Run Bridge Celery worker unit tests
